@@ -1,0 +1,1 @@
+const drafts={"L-41": "Have you decided on the team plan details yet?", "L-44": "Would you like to extend your trial for more time to explore all features?"};

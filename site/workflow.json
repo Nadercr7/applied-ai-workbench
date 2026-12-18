@@ -1,0 +1,97 @@
+{
+  "name": "Sales follow-up review",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Manual run",
+      "id": "00000000-0000-4000-8000-000000000000",
+      "position": [
+        0,
+        240
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "name": "Example leads",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "position": [
+        240,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [\n  {\n    \"id\": \"L-41\",\n    \"name\": \"Maya\",\n    \"topic\": \"a team plan\",\n    \"due\": \"2026-12-14\",\n    \"status\": \"open\",\n    \"asOf\": \"2026-12-18\"\n  },\n  {\n    \"id\": \"L-42\",\n    \"name\": \"Adam\",\n    \"topic\": \"a product tour\",\n    \"due\": \"2026-12-15\",\n    \"status\": \"replied\",\n    \"asOf\": \"2026-12-18\"\n  },\n  {\n    \"id\": \"L-43\",\n    \"name\": \"Jo\",\n    \"topic\": \"annual billing\",\n    \"due\": \"2026-12-20\",\n    \"status\": \"open\",\n    \"asOf\": \"2026-12-18\"\n  },\n  {\n    \"id\": \"L-41\",\n    \"name\": \"Maya\",\n    \"topic\": \"a team plan\",\n    \"due\": \"2026-12-14\",\n    \"status\": \"open\",\n    \"asOf\": \"2026-12-18\"\n  },\n  {\n    \"id\": \"L-44\",\n    \"name\": \"Nora\",\n    \"topic\": \"a trial extension\",\n    \"due\": \"2026-12-16\",\n    \"status\": \"open\",\n    \"asOf\": \"2026-12-18\"\n  },\n  {\n    \"id\": \"L-45\",\n    \"name\": \"Sam\",\n    \"topic\": \"a quote\",\n    \"due\": \"2026-12-12\",\n    \"status\": \"opted out\",\n    \"asOf\": \"2026-12-18\"\n  }\n].map(json=>({json}));"
+      }
+    },
+    {
+      "name": "Check eligibility",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "position": [
+        480,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function route(rows) {\n  const seen = new Set();\n  const blocked = new Set(rows.filter(r=>r.status!=='open').map(r=>r.id));\n  return rows.map(r=>{\n    const reason = !r.id || !r.name || !r.topic || !/^\\d{4}-\\d{2}-\\d{2}$/.test(r.due) || !r.asOf ? 'Check data'\n      : blocked.has(r.id) ? 'Suppressed' : seen.has(r.id) ? 'Duplicate'\n      : r.due>r.asOf ? 'Scheduled' : 'Review';\n    if(reason==='Review') seen.add(r.id);\n    const draft = reason==='Review' ? `Hi ${r.name}, you asked about ${r.topic}. Would it help if I sent over the options?` : '';\n    return {...r,reason,draft};\n  });\n}\nreturn route($input.all().map(x=>x.json)).map(json=>({json}));"
+      }
+    },
+    {
+      "name": "Review queue",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "position": [
+        720,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().filter(x=>x.json.reason==='Review');"
+      }
+    }
+  ],
+  "connections": {
+    "Manual run": {
+      "main": [
+        [
+          {
+            "node": "Example leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example leads": {
+      "main": [
+        [
+          {
+            "node": "Check eligibility",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check eligibility": {
+      "main": [
+        [
+          {
+            "node": "Review queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
