@@ -18,27 +18,29 @@ const mean=a=>a.reduce((s,x)=>s+x,0)/a.length
 function inventory(){
  main.innerHTML+=`<p>Plan the week of 5 December 2011 from the prior 52 weeks of UK retailer sales. Adjust the example stock levels to see the purchase recommendation.</p>
  <select aria-label="Product" id=item>${stock.map((s,i)=>`<option value="${i}">${s.sku} · ${s.name}</option>`).join('')}</select>
- <article class=ink id=chart></article><div class=row><label>On hand <input id=qty type=number min=0 value=80></label><label>Buffer <input id=extra type=number min=0 value=20></label><select aria-label="Model" id=method><option>4-week average</option><option>Random forest</option><option>Last week</option></select></div>
+ <article class=ink id=chart></article><div class=row><label>On hand <input id=qty type=number min=0 value=80></label><label>Incoming <input id=incoming type=number min=0 value=0></label><label>Lead time (weeks) <input id=weeks type=number min=1 max=12 value=1></label><label>Buffer <input id=extra type=number min=0 value=20></label><select aria-label="Model" id=method><option>4-week average</option><option>Random forest</option><option>Last week</option></select></div>
  <article><h2>Which forecast held up?</h2><p>Mean absolute error in units across 24 products and 12 unseen weeks. Lower is better.</p>
  <div class=row><b>4-week average · 176.5</b><span>Random forest · 199.9</span><span>Last week · 213.3</span></div></article>
- <small>One-week lead time. No open orders. Sales exclude credits and may understate demand during stockouts. <a href="https://doi.org/10.24432/C5BW33">D. Chen · UCI Online Retail · CC BY 4.0</a></small>`
+ <small>Demand is held constant for each week of lead time. Incoming orders are assumed to arrive before replenishment. Sales exclude credits and may understate demand during stockouts. <a href="https://doi.org/10.24432/C5BW33">D. Chen · UCI Online Retail · CC BY 4.0</a></small>`
  function draw(){
  const {sales:s,forecast:f}=stock[$('#item').value],m=$('#method').selectedIndex
  const y=f.map((v,i)=>[mean(s.slice(i+36,i+40)),v,s[i+39]][m]),n=Math.ceil(y[12])
  const max=Math.max(...s.slice(40),...y,1),points=a=>a.map((v,i)=>[15+i*55,162-v*145/max].join(',')).join(' ')
- const vals=['#qty','#extra'].map(k=>$(k).valueAsNumber)
- const order=vals.every(v=>Number.isSafeInteger(v)&&v>=0)?Math.max(0,n+vals[1]-vals[0]):'—'
- $('#chart').innerHTML=`<div class=row><div><small>Forecast · units</small><br><strong>${n}</strong></div><div><small>Order · units</small><br><strong>${order}</strong></div></div>
+ const vals=['#qty','#extra','#incoming','#weeks'].map(k=>$(k).valueAsNumber)
+ const order=orderSize(n,...vals)
+ $('#chart').innerHTML=`<div class=row><div><small>Weekly forecast · units</small><br><strong>${n}</strong></div><div><small>Order · units</small><br><strong>${order}</strong></div></div>
  <svg viewBox="0 0 700 188" role=img aria-label="Last twelve weekly sales versus forecast"><path stroke="#ffffff38" d="M15 15H675 M15 90H675 M15 162H675"/><polyline fill="none" stroke="white" stroke-width="3" points="${points(s.slice(40))}"/><polyline fill="none" stroke="#e2f29c" stroke-dasharray="8 4" stroke-width="4" points="${points(y)}"/><circle cx="675" cy="${162-y[12]*145/max}" r="6" fill="#e2f29c"/></svg>
  <div class=row><small>━ Actual sales &nbsp; ┄ Forecast</small><small>12 Sep — 05 Dec</small></div>`
  }
  main.oninput=draw;draw()
 }
+const approved=new Set()
 function sales(){
  main.innerHTML+=`<p>18 Dec 2026 · Six sample rows from the n8n workflow. Edit a reviewed Qwen draft before approving a local copy. Nothing is sent.</p>`+leads.map((r,i)=>`<section><div class=row><b>${r.name} · ${r.topic}</b><small>${r.id} / ${r.reason}</small></div>${r.reason==='Review'?`<textarea aria-label="Draft for ${r.name}"></textarea><label><input type=checkbox> I checked the terms and any offers</label> <button data-i="${i}">Approve & download draft</button>`:''}</section>`).join('')+'<p><a download href="workflow.json">Download the n8n workflow ↓</a> · Template drafts included</p>'
  main.querySelectorAll('button').forEach(b=>{
  const r=leads[b.dataset.i],t=b.parentElement.querySelector("textarea"),check=b.parentElement.querySelector("input");b.disabled=true;check.onchange=()=>b.disabled=!check.checked;t.oninput=()=>{check.checked=false;b.disabled=true};t.value=r.name+', '+(r.id==='L-44'?'how is the trial going so far?':drafts[r.id].replace(/^./,c=>c.toLowerCase()))
- b.onclick=()=>{if(t.value.trim()){download(r.id+'.txt',t.value);b.textContent='Approved';check.disabled=b.disabled=t.readOnly=true}}
+ if(approved.has(r.id)){b.textContent="Already approved";check.disabled=b.disabled=t.readOnly=true;t.hidden=true}
+ b.onclick=()=>{if(!approved.has(r.id)&&check.checked&&t.value.trim()){download(r.id+'.txt',t.value);b.textContent='Approved';approved.add(r.id);check.disabled=b.disabled=t.readOnly=true}}
  })
 }
 function download(name,body){
@@ -56,7 +58,7 @@ function policy(){
  $('#words').oninput=find;$('#q').onchange=()=>{$('#words').value='';find()};find()
 }
 function invoice(){
- main.innerHTML+=`<p>Change the second receipt for B105 to see how split payments affect the review queue. Amounts in USD.</p>
+ main.innerHTML+=`<p><a href="sample-audit.xlsx">Download the 30-PDF audit ↓</a> · <a href="https://github.com/Nadercr7/applied-ai-workbench/blob/main/pipeline.py">Python extraction</a></p><p>Change the second receipt for B105 to see how split payments affect the review queue. Amounts in USD.</p>
  <label>Receipt T05 <input type=number min=0 step=0.01 id=amount value=120></label>
  <article id=ledger></article><button id=csv>Export current audit ↓</button> &nbsp; <a href="Reconciliation.xlsx">Original Excel example ↓</a>`
  function run(){
@@ -74,24 +76,27 @@ const booked=new Set()
 function booking(){
  main.innerHTML+=`<p>Try a 30-minute consultation tomorrow, in UTC. This sandbox creates a calendar file only. No shared calendar or phone line is connected.</p>
  <article><label>Request <input id=time value="10:00" type=time></label> <button id=voice>Use microphone</button>
- <p>Available hours · 09:00, 10:00 and 14:00. Try saying “ten AM”. Your browser may process speech online.</p><output id=slot></output><button id=reserve>Confirm & download .ics</button></article>`
+ <p>Available hours · 09:00, 10:00 and 14:00. Try saying “ten AM”. Your browser may process speech online.</p><label>Display time in <select id=zone><option>UTC</option><option>Africa/Cairo</option><option>Europe/London</option><option>America/New_York</option><option>Asia/Dubai</option></select></label><output id=slot></output><button id=reserve>Confirm & download .ics</button> <button id=cancel hidden>Release sample slot</button></article>`
  const el=$('#time'),btn=$('#reserve'),msg=$('#slot'),tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10)
- const check=()=>{btn.disabled=!['09:00','10:00','14:00'].includes(el.value)||booked.has(tomorrow+el.value);msg.textContent=btn.disabled?'Unavailable. Pick another hour.':tomorrow+' · '+el.value+' UTC'}
- el.oninput=check;check()
+ const check=()=>{btn.disabled=!['09:00','10:00','14:00'].includes(el.value)||booked.has(tomorrow+el.value);msg.textContent=btn.disabled?'Unavailable. Pick another hour.':slotTime(tomorrow,el.value,$('#zone').value)}
+ const cancel=$('#cancel')
+ function refresh(){check();cancel.hidden=!booked.has(tomorrow+el.value)}
+ cancel.onclick=()=>{booked.delete(tomorrow+el.value);refresh();msg.textContent+=' · Released in this tab only. Delete any imported calendar event separately.'}
+ el.oninput=refresh;$('#zone').onchange=refresh;refresh()
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
  if(!Speech)$('#voice').hidden=true
  $('#voice').onclick=()=>{
  const rec=new Speech();rec.lang='en-US';btn.disabled=true;msg.textContent='Listening…'
  rec.onerror=()=>msg.textContent='Use the time field to continue.'
  rec.onresult=e=>{const x=e.results[0][0].transcript.toLowerCase().replaceAll('.','').trim()
- el.value=/^(9|nine)(:00)?\s*am$/.test(x)?'09:00':/^(10|ten)(:00)?\s*am$/.test(x)?'10:00':/^(2|two)(:00)?\s*pm$/.test(x)?'14:00':'';check()}
+ el.value=/^(9|nine)(:00)?\s*am$/.test(x)?'09:00':/^(10|ten)(:00)?\s*am$/.test(x)?'10:00':/^(2|two)(:00)?\s*pm$/.test(x)?'14:00':'';refresh()}
  rec.start()}
  btn.onclick=()=>{
  check();if(btn.disabled)return
  const t=tomorrow.replaceAll('-','')+'T'+el.value.replace(':','')+'00Z'
  booked.add(tomorrow+el.value)
  download('consultation.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Operations Lab//EN','BEGIN:VEVENT','UID:'+t+'@example.invalid','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART:'+t,'DURATION:PT30M','SUMMARY:Demo consultation','END:VEVENT','END:VCALENDAR',''].join('\r\n'))
- btn.disabled=true;msg.textContent='Reserved in this tab until refresh.'}
+ cancel.hidden=false;btn.disabled=true;msg.textContent='Reserved in this tab until refresh.'}
 }
 function research(){
  main.innerHTML+=`<p>Search public Crossref metadata, open the original papers and export a shortlist. Only the query goes to Crossref when you click search. Use public topics.</p>
@@ -99,13 +104,13 @@ function research(){
  const box=$('#papers'),save=$('#save'),search=$('#search')
  function show(rows){
  box.replaceChildren();save.disabled=true
- for(const [title,doi,year] of rows){
+ for(const [title,doi,year] of uniquePapers(rows)){
  const line=document.createElement('section'),pick=document.createElement('input'),link=document.createElement('a')
  pick.type='checkbox';pick.setAttribute('aria-label','Select '+title);link.href='https://doi.org/'+doi;link.textContent=title+' ('+year+')';link.target='_blank';link.rel='noopener'
- line.append(pick,' ',link);box.append(line)}
+ const note=document.createElement('input');note.placeholder='Evidence or caveat after reading';note.setAttribute('aria-label','Reading note for '+title);note.style.width='100%';line.append(pick,' ',link,note);box.append(line)}
  const selected=()=>Array.from(box.querySelectorAll('input:checked'),x=>x.nextElementSibling)
  box.onchange=()=>save.disabled=!selected().length
- save.onclick=()=>download('sources.txt',selected().map(x=>x.textContent+' '+x.href).join('\n'))
+ save.onclick=()=>download('sources.txt',selected().map(x=>x.textContent+' '+x.href+' | '+(x.nextElementSibling.value.trim()||'Metadata only — unverified')).join('\n'))
  }
  const examples=[['Online Retail · UCI dataset','10.24432/C5BW33',2015],['Bike Sharing · UCI dataset','10.24432/C5W894',2013]]
  show(examples)

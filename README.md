@@ -1,5 +1,9 @@
 # Operations lab
 
+![A second payment](overview.png)
+
+[Case study](https://nadercr7.github.io/work/applied-ai-workbench/) · [Change a receipt](https://nadercr7.github.io/applied-ai-workbench/site/#invoice)
+
 [Try the seven examples](https://nadercr7.github.io/applied-ai-workbench/site/). Independent demonstrations using public data and fictional records. No client work or production outcomes are implied.
 
 ## What would you reorder?
@@ -22,3 +26,30 @@ Run `python -m pip install pandas numpy scikit-learn openpyxl` then `python buil
 - [Research](site/#research) — opt-in Crossref metadata lookup and DOI shortlist export. Verify papers before citing them.
 
 No Google account, live mailbox, shared calendar or production data is connected.
+
+## Reproduce the invoice audit
+
+[Example workbook](site/sample-audit.xlsx) · [Extraction code](pipeline.py) · [Tests](test_pipeline.py)
+
+Run these commands in an isolated Python environment and use Node 22 for the browser logic tests.
+
+```sh
+python -m pip install -r requirements.txt
+python pipeline.py
+python -m unittest -v test_pipeline
+node --test test_lab.mjs
+```
+
+The script creates 30 fictional invoices in three layouts. The audit matches 26, holds two duplicate rows, flags one short payment and one currency mismatch. It preserves each matched field's page and source line. A separate test introduces a receipt with no invoice. The parser targets these layouts. The examples do not establish accuracy on arbitrary documents.
+
+For an optional local visual read, install Ollama with qwen3-vl:4b and call `extract(Path("example.png"))` from Python after importing Path and extract. The image stays on localhost. A visual read always needs review. Image-only PDFs should be rendered to page images first.
+
+## Approval and access examples
+
+[Google Sheets sandbox](sheets.gs) · [n8n export](site/workflow.json)
+
+In a blank sandbox spreadsheet, add a Leads sheet with the eight headers listed in sheets.gs. Format Due as plain text and add checkboxes in column G. Copy the bound script into Apps Script. Use fictional records with status open and a draft. Checking a single box writes eligible entries to Test inbox in the workbook. Row edits clear the checkbox. The local tests cover eligibility logic, not a live Google account. No mail service is called.
+
+The Python tests exercise a separate SQLite inbox, stale draft rejection and team filtering before keyword matching. Use a trusted server identity for real permissions. The public browser samples have no private data or authorization layer.
+
+The stock calculator now accepts incoming units and 1–12 weeks of lead time at constant forecast demand. Appointment display supports time zones and releasing a slot within the current tab. Research exports include reading notes and deduplicate DOIs. The support queue lets reviewers adjust the threshold.

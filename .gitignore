@@ -1,5 +1,6 @@
+output/
 data/
 __pycache__/
 .env*
-prepare.py
-*.log
+.venv/
+
